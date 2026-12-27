@@ -112,6 +112,49 @@ textarea:focus-visible,
   text-overflow: ellipsis;
 }
 
+.access-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 28px;
+  background-color: var(--caution-tint);
+  border-bottom: 1px solid var(--caution);
+  font-size: 13px;
+}
+
+.access-label {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.access-input {
+  padding: 5px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  background-color: var(--paper-bright);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  width: 220px;
+}
+
+.access-submit {
+  padding: 5px 14px;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  background-color: var(--ink);
+  color: var(--paper);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.access-error {
+  color: var(--error);
+  font-size: 12.5px;
+}
+
 /* Split-Screen Document & Review Layout */
 .workspace {
   flex: 1;

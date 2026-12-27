@@ -1,5 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { askQuestion, getDocument, listDocuments, uploadDocument } from './api.js';
+import {
+  askQuestion,
+  getDocument,
+  listDocuments,
+  setAccessKey,
+  uploadDocument,
+} from './api.js';
 import DocumentPane from './components/DocumentPane.jsx';
 import ChatPane from './components/ChatPane.jsx';
 
@@ -13,18 +19,27 @@ export default function App() {
   const [asking, setAsking] = useState(false);
   const [highlightedPage, setHighlightedPage] = useState(null);
   const [highlightedClauseIds, setHighlightedClauseIds] = useState([]);
+  const [accessRequired, setAccessRequired] = useState(false);
+  const [passcodeInput, setPasscodeInput] = useState('');
+  const [accessError, setAccessError] = useState('');
 
   const loadList = useCallback(async (preferredId = null) => {
     setLoadingDocs(true);
     try {
       const list = await listDocuments();
+      setAccessRequired(false);
+      setAccessError('');
       setDocuments(list);
       setSelectedId((prev) => {
         if (preferredId && list.some((d) => d.id === preferredId)) return preferredId;
         if (prev && list.some((d) => d.id === prev)) return prev;
         return list.length > 0 ? list[0].id : null;
       });
-    } catch {
+    } catch (error) {
+      if (error.status === 401) {
+        setAccessRequired(true);
+        setAccessError(error.message || 'Access key required.');
+      }
       setDocuments([]);
     } finally {
       setLoadingDocs(false);
@@ -89,6 +104,10 @@ export default function App() {
         [docId]: [...(prev[docId] || []), assistantEntry],
       }));
     } catch (error) {
+      if (error.status === 401) {
+        setAccessRequired(true);
+        setAccessError(error.message || 'Access key required.');
+      }
       const elapsedMs = Math.round(performance.now() - start);
       const errorEntry = {
         id: `e-${Date.now()}`,
@@ -111,6 +130,12 @@ export default function App() {
     setHighlightedClauseIds(Array.isArray(clauseIds) ? clauseIds : clauseIds ? [clauseIds] : []);
   }
 
+  function handleAccessSubmit(event) {
+    event.preventDefault();
+    setAccessKey(passcodeInput);
+    loadList();
+  }
+
   const messages = selectedId ? chatsByDoc[selectedId] || [] : [];
 
   return (
@@ -126,6 +151,24 @@ export default function App() {
           </span>
         </div>
       </header>
+
+      {accessRequired && (
+        <form className="access-bar" onSubmit={handleAccessSubmit}>
+          <span className="access-label">Passcode required:</span>
+          <input
+            type="password"
+            className="access-input"
+            placeholder="Enter X-Access-Key..."
+            value={passcodeInput}
+            onChange={(e) => setPasscodeInput(e.target.value)}
+            autoFocus
+          />
+          <button type="submit" className="access-submit">
+            Unlock
+          </button>
+          {accessError && <span className="access-error">{accessError}</span>}
+        </form>
+      )}
 
       <div className="workspace">
         <DocumentPane

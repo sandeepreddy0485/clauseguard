@@ -5,7 +5,9 @@ final class LlmPrompts {
             You generate exactly one read-only PostgreSQL SELECT query for financial transaction questions.
             The only available table is:
             transactions(id UUID, document_id UUID, date DATE, merchant TEXT, amount NUMERIC(14,2), category TEXT, balance NUMERIC(14,2), row_order INTEGER).
-            In bank statements with deposits and withdrawals, withdrawals/debits have negative amount (amount < 0) and deposits/credits have positive amount (amount > 0).
+            Documents vary in sign convention: CSV statements often store all expenses as positive numbers (amount > 0), while PDF bank statements store withdrawals as negative (amount < 0) and deposits as positive (amount > 0).
+            Never add amount < 0 unless the question explicitly asks for withdrawals or debits. For general "spent", "total", "average", or category/merchant questions, aggregate amount directly without filtering on sign.
+            To exclude a category (e.g. "excluding Rent"), use COALESCE(category, '') <> 'Rent' or category <> 'Rent'. Never use OR.
             Every query must contain document_id = :documentId as a top-level WHERE conjunct.
             Never include the document ID as a SQL literal. Never reference any other table.
             Return SQL only: no Markdown, comments, explanation, or trailing semicolon.
@@ -23,8 +25,8 @@ final class LlmPrompts {
             Question: What is the final balance in the account?
             SELECT balance AS final_balance FROM transactions WHERE document_id = :documentId AND balance IS NOT NULL ORDER BY row_order DESC NULLS LAST, date DESC LIMIT 1
 
-            Question: What is the average transaction amount?
-            SELECT AVG(amount) AS average_amount FROM transactions WHERE document_id = :documentId
+            Question: What was the average transaction amount excluding Rent?
+            SELECT AVG(amount) AS average_amount FROM transactions WHERE document_id = :documentId AND COALESCE(category, '') <> 'Rent'
 
             Question: How many transactions are there?
             SELECT COUNT(*) AS transaction_count FROM transactions WHERE document_id = :documentId

@@ -1,4 +1,30 @@
-const BASE = '';
+const BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+const STORAGE_KEY = 'clauseguard_access_key';
+
+export function getAccessKey() {
+  try {
+    return sessionStorage.getItem(STORAGE_KEY) || import.meta.env.VITE_ACCESS_KEY || '';
+  } catch {
+    return import.meta.env.VITE_ACCESS_KEY || '';
+  }
+}
+
+export function setAccessKey(value) {
+  try {
+    if (value && value.trim()) {
+      sessionStorage.setItem(STORAGE_KEY, value.trim());
+    } else {
+      sessionStorage.removeItem(STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function authHeaders(extra = {}) {
+  const key = getAccessKey();
+  return key ? { ...extra, 'X-Access-Key': key } : extra;
+}
 
 async function parseError(response) {
   let message = `Request failed (HTTP ${response.status})`;
@@ -16,13 +42,13 @@ async function parseError(response) {
 }
 
 export async function listDocuments() {
-  const response = await fetch(`${BASE}/documents`);
+  const response = await fetch(`${BASE}/documents`, { headers: authHeaders() });
   if (!response.ok) throw await parseError(response);
   return response.json();
 }
 
 export async function getDocument(documentId) {
-  const response = await fetch(`${BASE}/documents/${documentId}`);
+  const response = await fetch(`${BASE}/documents/${documentId}`, { headers: authHeaders() });
   if (!response.ok) throw await parseError(response);
   return response.json();
 }
@@ -34,7 +60,11 @@ export async function uploadDocument(type, file) {
       : `${BASE}/documents/rental-agreement`;
   const formData = new FormData();
   formData.append('file', file);
-  const response = await fetch(endpoint, { method: 'POST', body: formData });
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: formData,
+  });
   if (!response.ok) throw await parseError(response);
   return response.json();
 }
@@ -42,7 +72,7 @@ export async function uploadDocument(type, file) {
 export async function askQuestion(documentId, question) {
   const response = await fetch(`${BASE}/documents/${documentId}/ask`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ question }),
   });
   if (!response.ok) throw await parseError(response);
