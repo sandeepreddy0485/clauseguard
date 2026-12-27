@@ -117,15 +117,12 @@ export default function App() {
     <div className="app-shell">
       <header className="topbar">
         <div className="brand">
-          <span className="brand-mark">
-            <span className="brand-dot" aria-hidden="true" />
-            ClauseGuard
-          </span>
-          <span className="brand-sub">Audit Ledger</span>
+          <span className="brand-mark">ClauseGuard</span>
+          <span className="brand-sub">Verified Statement Review</span>
         </div>
         <div className="topbar-meta">
           <span className="scope-pill">
-            {selectedDoc ? `Scope: ${selectedDoc.filename}` : 'No document selected'}
+            {selectedDoc ? `Active document: ${selectedDoc.filename}` : 'No document selected'}
           </span>
         </div>
       </header>

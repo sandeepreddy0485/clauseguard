@@ -2,15 +2,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import AuditMessage from './AuditMessage.jsx';
 
 const BANK_SAMPLES = [
-  { label: 'What is the total amount of all transactions?', tag: 'NUMERIC' },
-  { label: 'Show the total amount spent grouped by category.', tag: 'GROUP BY' },
-  { label: 'How many transactions are in this statement?', tag: 'COUNT' },
+  { label: 'What is the total amount of all transactions?', tag: 'Numeric' },
+  { label: 'Show the total amount spent grouped by category.', tag: 'Grouped' },
+  { label: 'How many transactions are in this statement?', tag: 'Count' },
 ];
 
 const CLAUSE_SAMPLES = [
-  { label: 'How much notice must the tenant give to terminate the lease?', tag: 'CLAUSE' },
-  { label: 'How much is the security deposit and when is it returned?', tag: 'MIXED' },
-  { label: 'What is the late payment penalty fee if rent is paid after the due date?', tag: 'IDK TEST' },
+  { label: 'How much notice must the tenant give to terminate the lease?', tag: 'Clause' },
+  { label: 'How much is the security deposit and when is it returned?', tag: 'Deposit' },
+  { label: 'What is the late payment penalty fee if rent is paid after the due date?', tag: 'Ungrounded' },
 ];
 
 export default function ChatPane({ selectedDoc, messages, loading, onAsk, onCiteClick }) {
@@ -58,7 +58,7 @@ export default function ChatPane({ selectedDoc, messages, loading, onAsk, onCite
         </div>
         {selectedDoc && (
           <span className={`type-badge ${selectedDoc.type}`}>
-            {selectedDoc.type === 'bank_statement' ? 'SQL Mode' : 'FTS Mode'}
+            {selectedDoc.type === 'bank_statement' ? 'SQL verification' : 'Clause search'}
           </span>
         )}
       </div>
@@ -131,8 +131,8 @@ export default function ChatPane({ selectedDoc, messages, loading, onAsk, onCite
           </button>
         </div>
         <div className="composer-foot">
-          <span>Enter to submit · Shift+Enter for new line</span>
-          <span>Routing path &amp; citations are shown on every answer</span>
+          <span>Enter to submit, Shift+Enter for new line</span>
+          <span>Verification seal and citations appear on every answer</span>
         </div>
       </form>
     </main>

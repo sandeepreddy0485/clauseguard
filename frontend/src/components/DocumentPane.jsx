@@ -122,18 +122,18 @@ export default function DocumentPane({
   return (
     <aside className="pane document-pane" aria-label="Document desk">
       <div className="pane-section-header">
-        <span className="section-label">Document Ledger ({documents.length})</span>
+        <span className="section-label">Documents ({documents.length})</span>
         <button
           type="button"
           className={`upload-toggle-btn ${uploadOpen ? 'is-open' : ''}`}
           onClick={() => setUploadOpen((prev) => !prev)}
         >
-          {uploadOpen ? 'Close Upload' : '+ Upload Document'}
+          {uploadOpen ? 'Close upload' : 'Upload document'}
         </button>
       </div>
 
       {uploadOpen && (
-        <form className="upload-panel animate-pop" onSubmit={handleUploadSubmit}>
+        <form className="upload-panel" onSubmit={handleUploadSubmit}>
           <div className="upload-type-row">
             <div className="upload-type-group" role="tablist" aria-label="Document type">
               <button
@@ -198,14 +198,14 @@ export default function DocumentPane({
               <div className="dropzone-selected">
                 <span className="dropzone-filename">{file.name}</span>
                 <span className="dropzone-size">
-                  {(file.size / 1024).toFixed(1)} KB · Click to change
+                  {(file.size / 1024).toFixed(1)} KB, click to replace
                 </span>
               </div>
             ) : (
               <div className="dropzone-prompt">
                 <strong>Drop file here</strong> or <span>browse</span>
                 <small>
-                  Supports {formatBadges.join(', ')} · Scrubbed by PiiRedactor before storage
+                  Accepted: {formatBadges.join(', ')}. Scrubbed by PiiRedactor before storage.
                 </small>
               </div>
             )}
@@ -243,7 +243,7 @@ export default function DocumentPane({
                 <div className="doc-card-main">
                   <div className="doc-card-name">{doc.filename}</div>
                   <div className="doc-card-meta">
-                    {doc.itemCount} {doc.type === 'bank_statement' ? 'tx rows' : 'clauses'} ·{' '}
+                    {doc.itemCount} {doc.type === 'bank_statement' ? 'transactions' : 'clauses'},{' '}
                     {formatDate(doc.uploadedAt)}
                   </div>
                 </div>
@@ -264,7 +264,7 @@ export default function DocumentPane({
         ) : !selectedDoc ? (
           <div className="pane-empty">Document details unavailable.</div>
         ) : selectedDoc.type === 'bank_statement' ? (
-          <section className="paper-sheet animate-fade-in">
+          <section className="paper-sheet">
             <div className="paper-sheet-header">
               <div>
                 <h2 className="paper-title">{selectedDoc.filename}</h2>
@@ -275,7 +275,7 @@ export default function DocumentPane({
               <input
                 type="search"
                 className="viewer-filter"
-                placeholder="Filter merchant, category, date…"
+                placeholder="Filter transactions..."
                 value={filterText}
                 onChange={(e) => setFilterText(e.target.value)}
               />
@@ -316,19 +316,19 @@ export default function DocumentPane({
             </div>
           </section>
         ) : (
-          <section className="paper-sheet animate-fade-in">
+          <section className="paper-sheet">
             <div className="paper-sheet-header">
               <div>
                 <h2 className="paper-title">{selectedDoc.filename}</h2>
                 <span className="paper-count">
-                  {selectedDoc.clauses.length} clauses · {groupedClauses.length} page
+                  {selectedDoc.clauses.length} clauses, {groupedClauses.length} page
                   {groupedClauses.length === 1 ? '' : 's'}
                 </span>
               </div>
               <input
                 type="search"
                 className="viewer-filter"
-                placeholder="Search clauses…"
+                placeholder="Search clauses..."
                 value={filterText}
                 onChange={(e) => setFilterText(e.target.value)}
               />

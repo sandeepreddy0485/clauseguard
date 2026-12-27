@@ -41,6 +41,31 @@ function errorLabel(status, message) {
   return 'Request Failed';
 }
 
+function SealIcon({ kind }) {
+  if (kind === 'numeric') {
+    return (
+      <svg className="seal-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+        <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        <path d="M5 8.2l2 2 4-4.2" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (kind === 'clause') {
+    return (
+      <svg className="seal-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+        <rect x="2" y="2" width="12" height="12" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        <path d="M5 5.5h6M5 8h6M5 10.5h4" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="seal-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+      <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M8 4.8v4M8 11.2v.4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export default function AuditMessage({ entry, onCiteClick }) {
   const [copied, setCopied] = useState(false);
 
@@ -121,11 +146,20 @@ export default function AuditMessage({ entry, onCiteClick }) {
         <div className="audit-card-header">
           <div className="stamp-group">
             {unknown ? (
-              <span className="route-stamp unknown">CLAUSE · UNGROUNDED</span>
+              <span className="seal-stamp unknown">
+                <SealIcon kind="unknown" />
+                Ungrounded
+              </span>
             ) : isNumeric ? (
-              <span className="route-stamp numeric">NUMERIC → SQL</span>
+              <span className="seal-stamp numeric">
+                <SealIcon kind="numeric" />
+                Verified SQL
+              </span>
             ) : (
-              <span className="route-stamp clause">CLAUSE → FTS</span>
+              <span className="seal-stamp clause">
+                <SealIcon kind="clause" />
+                Cited Clause
+              </span>
             )}
             {uniquePages.map((page) => (
               <button
@@ -163,7 +197,7 @@ export default function AuditMessage({ entry, onCiteClick }) {
               {response.sql && (
                 <div className="evidence-block">
                   <div className="evidence-label-row">
-                    <span className="evidence-label">Validated Read-Only SQL</span>
+                    <span className="evidence-label">Validated read-only SQL</span>
                     <button type="button" className="copy-btn" onClick={handleCopySql}>
                       {copied ? 'Copied' : 'Copy SQL'}
                     </button>
@@ -190,7 +224,7 @@ export default function AuditMessage({ entry, onCiteClick }) {
                             const isNum = typeof val === 'number';
                             return (
                               <td key={col} className={isNum ? 'num' : ''}>
-                                <RedactedText text={val == null ? '—' : String(val)} />
+                                <RedactedText text={val == null ? 'N/A' : String(val)} />
                               </td>
                             );
                           })}
@@ -211,8 +245,7 @@ export default function AuditMessage({ entry, onCiteClick }) {
                 <div className="evidence-block">
                   <div className="evidence-label-row">
                     <span className="evidence-label">
-                      Cited Source Excerpt{response.sources.length > 1 ? 's' : ''} (Click to
-                      Highlight)
+                      Cited excerpt{response.sources.length > 1 ? 's' : ''} (click to highlight)
                     </span>
                   </div>
                   <div className="excerpt-list">
