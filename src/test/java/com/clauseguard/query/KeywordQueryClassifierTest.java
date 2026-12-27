@@ -62,6 +62,8 @@ class KeywordQueryClassifierTest {
                 .isEqualTo(QueryType.NUMERIC);
         assertThat(classifier.classify("What was the average transaction amount excluding Rent?", documentId))
                 .isEqualTo(QueryType.NUMERIC);
+        assertThat(classifier.classify("calculate total Deposit amount", documentId))
+                .isEqualTo(QueryType.NUMERIC);
     }
 
     @Test

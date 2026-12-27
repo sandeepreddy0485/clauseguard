@@ -12,7 +12,7 @@ public class KeywordQueryClassifier implements QueryClassifier {
             Pattern.compile("\\b(can i|may i|am i allowed|is it allowed|permitted)\\b"));
     private static final List<Pattern> CLAUSE_DOMAIN_PATTERNS = List.of(
             Pattern.compile("\\b(penalt(?:y|ies)|notice period|notice|terminate|termination|lock[- ]in)\\b"),
-            Pattern.compile("\\b(deposit|security deposit|late(?:\\s+payment)?\\s+fees?)\\b"),
+            Pattern.compile("\\b(security deposit|refundable deposit|damage deposit|lease deposit|late(?:\\s+payment)?\\s+fees?)\\b"),
             Pattern.compile("\\b(clause|clauses|agreement|lease|landlord|tenant|obligation|obligations)\\b"));
     private static final List<Pattern> NUMERIC_QUANTIFIER_PATTERNS = List.of(
             Pattern.compile("\\b(total|sum|average|avg|count|how much|how many)\\b"));
