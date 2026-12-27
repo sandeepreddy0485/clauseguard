@@ -17,13 +17,13 @@ A grounded document auditor built with **Java 17 / Spring Boot 3.4**, **PostgreS
   - React + Vite split-screen workspace (`frontend/`): document upload, library, and ledger/page viewer on the left; scoped chat interrogation on the right.
   - Every answer visibly renders its routing stamp (`NUMERIC → SQL`, `CLAUSE → FTS`, calm `CLAUSE · UNGROUNDED` for `"I don't know."`, or distinct rejection/unavailable state for HTTP 400/422/502/503). Numeric answers show the validated SQL and result table; clause answers render clickable `[Page N]` citations that scroll and highlight the source clause in the left viewer.
 
-## Evaluation Accuracy (Live Gemini)
+## Internal Evaluation Set Results (Live Gemini)
 
-Evaluated live against `gemini-3.5-flash-lite` using the 14-question suite in [`eval/test_set.json`](eval/test_set.json) across an 8-row bank statement (`eval/sample-statement.csv`) and a 3-page rental agreement (`eval/sample-agreement.txt`). Full per-question output is recorded in [`eval/EVAL_RESULTS.md`](eval/EVAL_RESULTS.md) and [`eval/results.json`](eval/results.json).
+Evaluated live against `gemini-3.5-flash-lite` using a small 14-question **internal evaluation set** ([`eval/test_set.json`](eval/test_set.json)) across an 8-row bank statement (`eval/sample-statement.csv`) and a 3-page rental agreement (`eval/sample-agreement.txt`). Full per-question output is recorded in [`eval/EVAL_RESULTS.md`](eval/EVAL_RESULTS.md) and [`eval/results.json`](eval/results.json). These results reflect performance on this internal test set, not a general benchmark.
 
 | Metric | Result |
 |---|---|
-| Overall accuracy | **14 / 14 (100.0%)** |
+| Internal evaluation set | **14 / 14 passed** |
 | Numeric SQL questions | **8 / 8 passed** (0 validator rejections) |
 | Grounded clause questions | **5 / 5 passed** (incl. mixed-phrasing regression E9 & ambiguous E14) |
 | Unanswerable `"I don't know."` | **1 / 1 passed** (E13 refused to conflate early-termination penalty with late-payment fee) |

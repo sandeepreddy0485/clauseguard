@@ -12,7 +12,7 @@ export default function App() {
   const [chatsByDoc, setChatsByDoc] = useState({});
   const [asking, setAsking] = useState(false);
   const [highlightedPage, setHighlightedPage] = useState(null);
-  const [highlightedClauseId, setHighlightedClauseId] = useState(null);
+  const [highlightedClauseIds, setHighlightedClauseIds] = useState([]);
 
   const loadList = useCallback(async (preferredId = null) => {
     setLoadingDocs(true);
@@ -43,7 +43,7 @@ export default function App() {
     let cancelled = false;
     setLoadingDetail(true);
     setHighlightedPage(null);
-    setHighlightedClauseId(null);
+    setHighlightedClauseIds([]);
     getDocument(selectedId)
       .then((detail) => {
         if (!cancelled) setSelectedDoc(detail);
@@ -106,9 +106,9 @@ export default function App() {
     }
   }
 
-  function handleCiteClick(pageNumber, clauseId) {
+  function handleCiteClick(pageNumber, clauseIds) {
     setHighlightedPage(pageNumber);
-    setHighlightedClauseId(clauseId);
+    setHighlightedClauseIds(Array.isArray(clauseIds) ? clauseIds : clauseIds ? [clauseIds] : []);
   }
 
   const messages = selectedId ? chatsByDoc[selectedId] || [] : [];
@@ -140,7 +140,7 @@ export default function App() {
           onSelect={setSelectedId}
           onUpload={handleUpload}
           highlightedPage={highlightedPage}
-          highlightedClauseId={highlightedClauseId}
+          highlightedClauseIds={highlightedClauseIds}
         />
         <ChatPane
           selectedDoc={selectedDoc}

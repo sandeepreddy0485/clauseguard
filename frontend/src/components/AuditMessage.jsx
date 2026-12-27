@@ -7,7 +7,7 @@ function isUnknownAnswer(response) {
   return /^i\s+don['’]t\s+know[.!]?$/i.test(text);
 }
 
-function renderAnswerWithCitations(text, onCiteClick) {
+function renderAnswerWithCitations(text, onPageClick) {
   const parts = String(text || '').split(/(\[Page\s+\d+\])/gi);
   return parts.map((part, idx) => {
     const match = /^\[Page\s+(\d+)\]$/i.exec(part);
@@ -18,8 +18,8 @@ function renderAnswerWithCitations(text, onCiteClick) {
           key={idx}
           type="button"
           className="inline-cite-btn"
-          onClick={() => onCiteClick(page, null)}
-          title={`Jump to Page ${page} in document`}
+          onClick={() => onPageClick(page)}
+          title={`Jump to cited clause on Page ${page}`}
         >
           Page {page}
         </button>
@@ -90,6 +90,13 @@ export default function AuditMessage({ entry, onCiteClick }) {
     new Set((response.sources || []).map((s) => s.pageNumber))
   ).sort((a, b) => a - b);
 
+  function handlePageClick(page) {
+    const citedIds = (response.sources || [])
+      .filter((s) => s.pageNumber === page)
+      .map((s) => s.clauseId);
+    onCiteClick(page, citedIds);
+  }
+
   const cardState = unknown ? 'unknown' : isNumeric ? 'numeric' : 'clause';
 
   async function handleCopySql() {
@@ -125,7 +132,7 @@ export default function AuditMessage({ entry, onCiteClick }) {
                 key={page}
                 type="button"
                 className="page-ref-pill"
-                onClick={() => onCiteClick(page, null)}
+                onClick={() => handlePageClick(page)}
               >
                 Page {page}
               </button>
@@ -138,7 +145,7 @@ export default function AuditMessage({ entry, onCiteClick }) {
           {unknown ? (
             <>
               <p className="answer-text">
-                <strong>I don&rsquo;t know.</strong>
+                <strong>I don't know.</strong>
               </p>
               <p className="unknown-note">
                 This document does not contain a clause that directly answers your question.
@@ -197,7 +204,7 @@ export default function AuditMessage({ entry, onCiteClick }) {
           ) : (
             <>
               <p className="answer-text">
-                {renderAnswerWithCitations(response.answer, onCiteClick)}
+                {renderAnswerWithCitations(response.answer, handlePageClick)}
               </p>
 
               {response.sources && response.sources.length > 0 && (
@@ -214,7 +221,7 @@ export default function AuditMessage({ entry, onCiteClick }) {
                         key={src.clauseId}
                         type="button"
                         className="excerpt-item"
-                        onClick={() => onCiteClick(src.pageNumber, src.clauseId)}
+                        onClick={() => onCiteClick(src.pageNumber, [src.clauseId])}
                       >
                         <div className="excerpt-head">Page {src.pageNumber}</div>
                         <div className="excerpt-text">

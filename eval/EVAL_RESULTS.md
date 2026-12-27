@@ -4,7 +4,7 @@
 - **Dataset:** [sample-statement.csv](sample-statement.csv) (8 transactions, Jan–Mar 2025) & [sample-agreement.txt](sample-agreement.txt) (8 clauses across 3 pages)
 - **Raw results:** [results.json](results.json)
 - **Script:** [run_eval.ps1](run_eval.ps1)
-- **Final accuracy:** **14 / 14 (100.0%)** — 8 numeric SQL queries (8/8 validated, 0 rejected), 5 grounded clause answers (including regression test E9 and ambiguous E14), 1 correct live `"I don't know."` (E13)
+- **Result:** **14 / 14 passed on the internal evaluation set** — 8 numeric SQL queries (8/8 validated, 0 rejected), 5 grounded clause answers (including regression test E9 and ambiguous E14), 1 correct live `"I don't know."` (E13). Not a general accuracy benchmark.
 
 | ID | Doc Type | Category | Question | Route | SQL / Cited Page | Status | Latency | Result |
 |---|---|---|---|---|---|---|---|---|

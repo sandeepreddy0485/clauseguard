@@ -23,7 +23,7 @@ export default function DocumentPane({
   onSelect,
   onUpload,
   highlightedPage,
-  highlightedClauseId,
+  highlightedClauseIds = [],
 }) {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadType, setUploadType] = useState('bank_statement');
@@ -50,12 +50,13 @@ export default function DocumentPane({
   }, [selectedDoc]);
 
   useEffect(() => {
-    if (highlightedClauseId && clauseRefs.current[highlightedClauseId]) {
-      clauseRefs.current[highlightedClauseId].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const firstId = highlightedClauseIds[0];
+    if (firstId && clauseRefs.current[firstId]) {
+      clauseRefs.current[firstId].scrollIntoView({ behavior: 'smooth', block: 'center' });
     } else if (highlightedPage && pageRefs.current[highlightedPage]) {
       pageRefs.current[highlightedPage].scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-  }, [highlightedPage, highlightedClauseId]);
+  }, [highlightedPage, highlightedClauseIds]);
 
   async function handleUploadSubmit(event) {
     event.preventDefault();
@@ -230,8 +231,9 @@ export default function DocumentPane({
                 <div className="page-stamp">Page {pageNumber}</div>
                 {clauses.map((clause) => {
                   const isHighlighted =
-                    highlightedClauseId === clause.id ||
-                    (!highlightedClauseId && highlightedPage === pageNumber);
+                    highlightedClauseIds.length > 0
+                      ? highlightedClauseIds.includes(clause.id)
+                      : highlightedPage === pageNumber;
                   return (
                     <div
                       key={clause.id}
