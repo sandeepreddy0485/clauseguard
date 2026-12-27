@@ -1,17 +1,19 @@
 :root {
-  --ivory: #f3ede1;
-  --paper: #fbf8f1;
+  --ivory: #f4f6f9;
+  --paper: #f8fafc;
   --paper-bright: #ffffff;
-  --ink: #1f2430;
-  --ink-muted: #525968;
-  --seal: #b5452e;
-  --seal-tint: #f9efec;
-  --verified: #2f6f4e;
-  --verified-tint: #eef5f1;
-  --caution: #a6762c;
-  --caution-tint: #f8f3e8;
-  --line: #d8cfba;
-  --line-strong: #bdb299;
+  --ink: #0f172a;
+  --ink-muted: #475569;
+  --seal: #1d4ed8;
+  --seal-tint: #eff6ff;
+  --verified: #0f766e;
+  --verified-tint: #f0fdfa;
+  --caution: #b45309;
+  --caution-tint: #fffbeb;
+  --error: #be123c;
+  --error-tint: #fff1f2;
+  --line: #e2e8f0;
+  --line-strong: #cbd5e1;
 
   --font-serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
   --font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -315,9 +317,9 @@ textarea:focus-visible,
 }
 
 .upload-feedback.error {
-  background-color: var(--seal-tint);
-  border: 1px solid var(--seal);
-  color: var(--seal);
+  background-color: var(--error-tint);
+  border: 1px solid var(--error);
+  color: var(--error);
 }
 
 .upload-feedback.success {
@@ -721,9 +723,9 @@ textarea:focus-visible,
 }
 
 .audit-card.state-error {
-  border-left: 3px solid var(--seal);
-  background-color: var(--seal-tint);
-  border-color: var(--seal);
+  border-left: 3px solid var(--error);
+  background-color: var(--error-tint);
+  border-color: var(--error);
 }
 
 .audit-card-header {
@@ -743,8 +745,8 @@ textarea:focus-visible,
 }
 
 .audit-card.state-error .audit-card-header {
-  background-color: var(--seal-tint);
-  border-bottom-color: rgba(181, 69, 46, 0.25);
+  background-color: var(--error-tint);
+  border-bottom-color: rgba(190, 18, 60, 0.22);
 }
 
 .stamp-group {
@@ -795,8 +797,8 @@ textarea:focus-visible,
 
 .seal-stamp.error,
 .route-stamp.error {
-  color: var(--seal);
-  background-color: var(--seal-tint);
+  color: var(--error);
+  background-color: var(--error-tint);
 }
 
 .page-ref-pill {
@@ -846,7 +848,7 @@ textarea:focus-visible,
 .error-hint {
   margin: 6px 0 0;
   font-size: 12.5px;
-  color: var(--seal);
+  color: var(--error);
 }
 
 .inline-cite-btn {
@@ -984,7 +986,7 @@ textarea:focus-visible,
 
 @keyframes citePulse {
   0% {
-    background-color: #f4d6cf;
+    background-color: #dbeafe;
   }
   100% {
     background-color: var(--seal-tint);
