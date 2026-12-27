@@ -43,7 +43,7 @@ spring:
     activate:
       on-profile: prod
   datasource:
-    url: ${DB_URL}
+    url: ${DB_URL:jdbc:postgresql://${DB_HOST}:${DB_PORT:5432}/${DB_NAME}}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
   flyway:
@@ -54,6 +54,6 @@ clauseguard:
   cors:
     allowed-origins: ${CLAUSEGUARD_CORS_ORIGINS:}
   query-datasource:
-    url: ${QUERY_DB_URL:${DB_URL}}
+    url: ${QUERY_DB_URL:${DB_URL:jdbc:postgresql://${DB_HOST}:${DB_PORT:5432}/${DB_NAME}}}
     username: ${QUERY_DB_USERNAME:clauseguard_query}
     password: ${QUERY_DB_PASSWORD}

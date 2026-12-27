@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: clauseguard
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DB_HOST
+        fromDatabase:
+          name: clauseguard-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: clauseguard-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: clauseguard-db
+          property: database
+      - key: DB_USERNAME
+        fromDatabase:
+          name: clauseguard-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: clauseguard-db
+          property: password
+      - key: QUERY_DB_PASSWORD
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: CLAUSEGUARD_ACCESS_KEY
+        sync: false
+
+databases:
+  - name: clauseguard-db
+    plan: free
+    databaseName: clauseguard
+    user: clauseguard
