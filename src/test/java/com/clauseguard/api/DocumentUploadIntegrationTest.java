@@ -13,6 +13,10 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.apache.poi.xwpf.usermodel.XWPFParagraph;
+import org.apache.poi.xwpf.usermodel.XWPFTable;
+import org.apache.poi.xwpf.usermodel.XWPFTableRow;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -125,6 +129,103 @@ class DocumentUploadIntegrationTest {
                 result.getResponse().getContentAsString(), UploadResult.class);
         List<Clause> rows = clauseRepository.findByDocumentId(response.documentId());
         assertThat(rows).extracting(Clause::getPageNumber).containsExactlyInAnyOrder(1, 2);
+    }
+
+    @Test
+    void bankStatementPdfAndDocxUploadPersistRedactedTransactions() throws Exception {
+        byte[] pdfBytes;
+        try (PDDocument pdf = new PDDocument(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            writePdfLines(pdf, List.of(
+                    "17 Jun 19 16 Jun 19 ATM WITHDRAWAL SELF-SWITCH 1,500.00 112,953.65",
+                    "18 Jun 19 18 Jun 19 UPI/BLUE TOKAI CAFE 450.00 112,503.65"));
+            pdf.save(output);
+            pdfBytes = output.toByteArray();
+        }
+        MockMultipartFile pdfFile = new MockMultipartFile(
+                "file", "statement.pdf", "application/pdf", pdfBytes);
+
+        var pdfResult = mockMvc.perform(multipart("/documents/bank-statement").file(pdfFile))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rowsStored").value(2))
+                .andReturn();
+        UploadResult pdfUpload = objectMapper.readValue(
+                pdfResult.getResponse().getContentAsString(), UploadResult.class);
+        List<FinancialTransaction> pdfRows = transactionRepository.findByDocumentId(pdfUpload.documentId());
+        assertThat(pdfRows).hasSize(2);
+
+        byte[] docxBytes;
+        try (XWPFDocument doc = new XWPFDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            XWPFTable table = doc.createTable(2, 4);
+            setRow(table.getRow(0), "2025-02-01", "BigBasket", "1250.00", "Groceries");
+            setRow(table.getRow(1), "2025-02-05", "Mobile 9876543210", "500.00", "Utilities");
+            doc.write(out);
+            docxBytes = out.toByteArray();
+        }
+        MockMultipartFile docxFile = new MockMultipartFile(
+                "file",
+                "statement.docx",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                docxBytes);
+
+        var docxResult = mockMvc.perform(multipart("/documents/bank-statement").file(docxFile))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rowsStored").value(2))
+                .andReturn();
+        UploadResult docxUpload = objectMapper.readValue(
+                docxResult.getResponse().getContentAsString(), UploadResult.class);
+        List<FinancialTransaction> docxRows = transactionRepository.findByDocumentId(docxUpload.documentId());
+        assertThat(docxRows).hasSize(2);
+        assertThat(docxRows).anyMatch(tx -> tx.getMerchant().contains("[REDACTED]"));
+    }
+
+    @Test
+    void rentalAgreementDocxUploadPersistsRedactedClauses() throws Exception {
+        byte[] docxBytes;
+        try (XWPFDocument doc = new XWPFDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            XWPFParagraph p1 = doc.createParagraph();
+            p1.createRun().setText("Monthly rent is INR 25,000.00 due on the 5th.");
+            XWPFParagraph p2 = doc.createParagraph();
+            p2.createRun().setText("Tenant may terminate with 60 days written notice. Call 9876543210.");
+            doc.write(out);
+            docxBytes = out.toByteArray();
+        }
+        MockMultipartFile docxFile = new MockMultipartFile(
+                "file",
+                "lease.docx",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                docxBytes);
+
+        var result = mockMvc.perform(multipart("/documents/rental-agreement").file(docxFile))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rowsStored").value(2))
+                .andReturn();
+        UploadResult upload = objectMapper.readValue(
+                result.getResponse().getContentAsString(), UploadResult.class);
+        List<Clause> clauses = clauseRepository.findByDocumentId(upload.documentId());
+        assertThat(clauses).hasSize(2);
+        assertThat(clauses).anyMatch(c -> c.getText().contains("[REDACTED]"));
+    }
+
+    private void setRow(XWPFTableRow row, String c0, String c1, String c2, String c3) {
+        row.getCell(0).setText(c0);
+        row.getCell(1).setText(c1);
+        row.getCell(2).setText(c2);
+        row.getCell(3).setText(c3);
+    }
+
+    private void writePdfLines(PDDocument pdf, List<String> lines) throws IOException {
+        PDPage page = new PDPage();
+        pdf.addPage(page);
+        try (PDPageContentStream content = new PDPageContentStream(pdf, page)) {
+            content.beginText();
+            content.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 11);
+            content.newLineAtOffset(50, 700);
+            for (String line : lines) {
+                content.showText(line);
+                content.newLineAtOffset(0, -18);
+            }
+            content.endText();
+        }
     }
 
     private void writePdfPage(PDDocument pdf, String text) throws IOException {

@@ -5,19 +5,15 @@ import com.clauseguard.model.Document;
 import com.clauseguard.model.DocumentType;
 import com.clauseguard.repository.ClauseRepository;
 import com.clauseguard.repository.DocumentRepository;
+import com.clauseguard.util.DocumentTextExtractor;
 import com.clauseguard.util.PiiRedactor;
 import com.clauseguard.util.UploadedFilename;
-import org.apache.pdfbox.Loader;
-import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.text.PDFTextStripper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 @Service
 public class RentalAgreementIngestionService {
@@ -36,9 +32,20 @@ public class RentalAgreementIngestionService {
     @Transactional
     public UploadResult ingest(String originalFilename, String contentType, byte[] bytes) {
         String filename = UploadedFilename.sanitize(originalFilename);
-        List<PageText> pages = isPdf(filename, contentType, bytes)
-                ? extractPdfPages(bytes)
-                : plainTextPages(bytes);
+        List<PageText> pages;
+        if (DocumentTextExtractor.isPdf(filename, contentType, bytes)) {
+            pages = extractPdfPages(bytes);
+        } else if (DocumentTextExtractor.isDocx(filename, contentType, bytes)) {
+            pages = plainTextPages(PiiRedactor.redact(DocumentTextExtractor.extractDocxText(bytes)));
+        } else {
+            if (contentType != null && !contentType.startsWith("text/")
+                    && !contentType.equalsIgnoreCase("application/octet-stream")) {
+                throw new IllegalArgumentException(
+                        "Rental agreement must be plain text (.txt), PDF (.pdf), or Word (.docx)");
+            }
+            pages = plainTextPages(PiiRedactor.redact(new String(bytes, StandardCharsets.UTF_8)));
+        }
+
         Document document = documentRepository.save(
                 new Document(filename, DocumentType.rental_agreement));
         List<Clause> clauses = splitIntoClauses(document, pages);
@@ -51,23 +58,16 @@ public class RentalAgreementIngestionService {
     }
 
     private List<PageText> extractPdfPages(byte[] bytes) {
-        try (PDDocument document = Loader.loadPDF(bytes)) {
-            PDFTextStripper stripper = new PDFTextStripper();
-            List<PageText> pages = new ArrayList<>();
-            for (int page = 1; page <= document.getNumberOfPages(); page++) {
-                stripper.setStartPage(page);
-                stripper.setEndPage(page);
-                pages.add(new PageText(page, PiiRedactor.redact(stripper.getText(document))));
-            }
-            return pages;
-        } catch (IOException exception) {
-            throw new IllegalArgumentException("Could not read the PDF upload", exception);
+        List<String> rawPages = DocumentTextExtractor.extractPdfPages(bytes, false);
+        List<PageText> pages = new ArrayList<>(rawPages.size());
+        for (int i = 0; i < rawPages.size(); i++) {
+            pages.add(new PageText(i + 1, PiiRedactor.redact(rawPages.get(i))));
         }
+        return pages;
     }
 
-    private List<PageText> plainTextPages(byte[] bytes) {
-        String text = PiiRedactor.redact(new String(bytes, StandardCharsets.UTF_8));
-        String[] paragraphs = text.split("\\R\\s*\\R+");
+    private List<PageText> plainTextPages(String redactedText) {
+        String[] paragraphs = redactedText.split("\\R\\s*\\R+");
         List<PageText> pages = new ArrayList<>();
         StringBuilder currentPage = new StringBuilder();
         int pageNumber = 1;
@@ -108,23 +108,6 @@ public class RentalAgreementIngestionService {
             }
         }
         return clauses;
-    }
-
-    private boolean isPdf(String filename, String contentType, byte[] bytes) {
-        boolean pdfContentType = contentType != null
-                && contentType.toLowerCase(Locale.ROOT).contains("application/pdf");
-        boolean pdfExtension = filename.toLowerCase(Locale.ROOT).endsWith(".pdf");
-        boolean pdfSignature = bytes.length >= 5
-                && bytes[0] == '%' && bytes[1] == 'P' && bytes[2] == 'D'
-                && bytes[3] == 'F' && bytes[4] == '-';
-        if ((pdfContentType || pdfExtension) && !pdfSignature) {
-            throw new IllegalArgumentException("The uploaded PDF does not have a valid PDF signature");
-        }
-        if (!pdfContentType && !pdfExtension && !pdfSignature
-                && contentType != null && !contentType.startsWith("text/")) {
-            throw new IllegalArgumentException("Rental agreement must be plain text or a PDF");
-        }
-        return pdfContentType || pdfExtension || pdfSignature;
     }
 
     private record PageText(int number, String text) {

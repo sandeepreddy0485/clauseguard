@@ -31,7 +31,7 @@ public class DocumentUploadController {
     @PostMapping(value = "/bank-statement", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<UploadResult> uploadBankStatement(@RequestParam("file") MultipartFile file) {
         UploadResult result = bankStatementService.ingest(
-                requiredFilename(file), readUtf8(file));
+                requiredFilename(file), file.getContentType(), readBytes(file));
         return ResponseEntity.status(HttpStatus.CREATED).body(result);
     }
 

@@ -5,6 +5,7 @@ import com.clauseguard.model.DocumentType;
 import com.clauseguard.model.FinancialTransaction;
 import com.clauseguard.repository.DocumentRepository;
 import com.clauseguard.repository.TransactionRepository;
+import com.clauseguard.util.DocumentTextExtractor;
 import com.clauseguard.util.PiiRedactor;
 import com.clauseguard.util.UploadedFilename;
 import org.apache.commons.csv.CSVFormat;
@@ -16,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.io.IOException;
 import java.io.StringReader;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -24,6 +26,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 public class BankStatementIngestionService {
@@ -32,6 +36,26 @@ public class BankStatementIngestionService {
             "merchant", Set.of("merchant", "description", "payee", "particulars", "narration"),
             "amount", Set.of("amount", "transaction amount", "debit", "credit"),
             "category", Set.of("category", "type", "transaction type"));
+
+    private static final Pattern LEADING_DATE = Pattern.compile(
+            "^(\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}|\\d{1,2}[\\s-][A-Za-z]{3}[\\s-]\\d{2,4})\\b\\s*(.*)$");
+    private static final Pattern MONEY_TOKEN = Pattern.compile(
+            "(?<![\\d.])(-?(?:₹|INR|Rs\\.?|\\$|€|£)?\\s*\\d{1,3}(?:,\\d{2,3})*\\.\\d{2})(?![\\d.])",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern NOISE_LINE = Pattern.compile(
+            "(?i)\\b(balance forward|opening balance|closing balance|total|statement date|account no|micr|ifsc|branch address|page \\d+)\\b");
+
+    private static final List<DateTimeFormatter> DATE_FORMATTERS = List.of(
+            DateTimeFormatter.ISO_LOCAL_DATE,
+            DateTimeFormatter.ofPattern("d/M/uuuu"),
+            DateTimeFormatter.ofPattern("M/d/uuuu"),
+            DateTimeFormatter.ofPattern("d-M-uuuu"),
+            DateTimeFormatter.ofPattern("d/M/uu"),
+            DateTimeFormatter.ofPattern("d-M-uu"),
+            DateTimeFormatter.ofPattern("d MMM uuuu", Locale.ENGLISH),
+            DateTimeFormatter.ofPattern("d MMM yy", Locale.ENGLISH),
+            DateTimeFormatter.ofPattern("d-MMM-uuuu", Locale.ENGLISH),
+            DateTimeFormatter.ofPattern("d-MMM-yy", Locale.ENGLISH));
 
     private final DocumentRepository documentRepository;
     private final TransactionRepository transactionRepository;
@@ -47,13 +71,37 @@ public class BankStatementIngestionService {
         String filename = UploadedFilename.sanitize(originalFilename);
         Document document = documentRepository.save(
                 new Document(filename, DocumentType.bank_statement));
-        List<FinancialTransaction> transactions = parse(csvText, document);
+        List<FinancialTransaction> transactions = parseCsv(csvText, document);
         transactionRepository.saveAll(transactions);
         return new UploadResult(document.getId(), filename, DocumentType.bank_statement.name(),
                 transactions.size());
     }
 
-    private List<FinancialTransaction> parse(String csvText, Document document) {
+    @Transactional
+    public UploadResult ingest(String originalFilename, String contentType, byte[] bytes) {
+        String filename = UploadedFilename.sanitize(originalFilename);
+        boolean pdf = DocumentTextExtractor.isPdf(filename, contentType, bytes);
+        boolean docx = !pdf && DocumentTextExtractor.isDocx(filename, contentType, bytes);
+
+        Document document = documentRepository.save(
+                new Document(filename, DocumentType.bank_statement));
+        List<FinancialTransaction> transactions;
+        if (pdf) {
+            String combined = String.join("\n", DocumentTextExtractor.extractPdfPages(bytes, true));
+            transactions = parseStatementText(PiiRedactor.redact(combined), document);
+        } else if (docx) {
+            String extracted = DocumentTextExtractor.extractDocxText(bytes);
+            transactions = parseStatementText(PiiRedactor.redact(extracted), document);
+        } else {
+            transactions = parseCsv(new String(bytes, StandardCharsets.UTF_8), document);
+        }
+
+        transactionRepository.saveAll(transactions);
+        return new UploadResult(document.getId(), filename, DocumentType.bank_statement.name(),
+                transactions.size());
+    }
+
+    private List<FinancialTransaction> parseCsv(String csvText, Document document) {
         try (CSVParser parser = CSVFormat.DEFAULT.builder()
                 .setHeader()
                 .setSkipHeaderRecord(true)
@@ -92,6 +140,147 @@ public class BankStatementIngestionService {
         }
     }
 
+    private List<FinancialTransaction> parseStatementText(String redactedText, Document document) {
+        List<FinancialTransaction> parsed = new ArrayList<>();
+        String[] lines = redactedText.split("\\R+");
+
+        LocalDate currentDate = null;
+        StringBuilder currentBlock = new StringBuilder();
+
+        for (String rawLine : lines) {
+            String line = rawLine.trim();
+            if (line.isEmpty()) {
+                continue;
+            }
+            // Handle pipe-delimited DOCX table rows directly if they match date | merchant | amount [| category]
+            if (line.contains("|")) {
+                FinancialTransaction tableTx = tryParsePipeRow(line, document);
+                if (tableTx != null) {
+                    if (currentDate != null) {
+                        addBlockTransaction(parsed, document, currentDate, currentBlock.toString());
+                        currentDate = null;
+                        currentBlock.setLength(0);
+                    }
+                    parsed.add(tableTx);
+                    continue;
+                }
+            }
+
+            Matcher dateMatcher = LEADING_DATE.matcher(line);
+            if (dateMatcher.matches()) {
+                if (currentDate != null) {
+                    addBlockTransaction(parsed, document, currentDate, currentBlock.toString());
+                }
+                currentDate = tryParseDate(dateMatcher.group(1));
+                currentBlock.setLength(0);
+                if (currentDate != null) {
+                    currentBlock.append(dateMatcher.group(2).trim());
+                }
+            } else if (currentDate != null) {
+                if (NOISE_LINE.matcher(line).find()) {
+                    addBlockTransaction(parsed, document, currentDate, currentBlock.toString());
+                    currentDate = null;
+                    currentBlock.setLength(0);
+                } else {
+                    if (currentBlock.length() > 0) {
+                        currentBlock.append(' ');
+                    }
+                    currentBlock.append(line);
+                }
+            }
+        }
+        if (currentDate != null) {
+            addBlockTransaction(parsed, document, currentDate, currentBlock.toString());
+        }
+
+        if (parsed.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Could not extract any transaction rows from the uploaded PDF/Word bank statement");
+        }
+        return parsed;
+    }
+
+    private FinancialTransaction tryParsePipeRow(String line, Document document) {
+        String[] cells = line.split("\\s*\\|\\s*");
+        if (cells.length < 3) {
+            return null;
+        }
+        LocalDate date = tryParseDate(cells[0]);
+        if (date == null) {
+            return null;
+        }
+        BigDecimal amount = tryParseAmount(cells[2]);
+        if (amount == null && cells.length >= 4) {
+            amount = tryParseAmount(cells[3]);
+        }
+        if (amount == null) {
+            return null;
+        }
+        String merchant = cells[1].trim();
+        if (merchant.isEmpty()) {
+            merchant = "Bank Transaction";
+        }
+        String category = cells.length >= 4 && tryParseAmount(cells[3]) == null
+                ? blankToNull(cells[3])
+                : inferCategory(merchant);
+        return new FinancialTransaction(document, date, merchant, amount, category);
+    }
+
+    private void addBlockTransaction(List<FinancialTransaction> parsed, Document document,
+                                     LocalDate date, String block) {
+        if (block == null || block.isBlank() || NOISE_LINE.matcher(block).find()) {
+            return;
+        }
+        List<BigDecimal> amounts = new ArrayList<>();
+        List<int[]> spans = new ArrayList<>();
+        Matcher matcher = MONEY_TOKEN.matcher(block);
+        while (matcher.find()) {
+            BigDecimal value = tryParseAmount(matcher.group(1));
+            if (value != null) {
+                amounts.add(value);
+                spans.add(new int[]{matcher.start(), matcher.end()});
+            }
+        }
+        if (amounts.isEmpty()) {
+            return;
+        }
+        // In statements with a trailing running balance column, the transaction amount precedes the balance.
+        BigDecimal amount = amounts.size() >= 2 ? amounts.get(amounts.size() - 2) : amounts.get(0);
+        String cleaned = block;
+        // Strip trailing amounts and any secondary value date at the start
+        if (!spans.isEmpty()) {
+            int firstAmountStart = spans.get(0)[0];
+            cleaned = block.substring(0, firstAmountStart).trim();
+        }
+        Matcher secondDate = LEADING_DATE.matcher(cleaned);
+        if (secondDate.matches() && tryParseDate(secondDate.group(1)) != null) {
+            cleaned = secondDate.group(2).trim();
+        }
+        cleaned = cleaned.replaceAll("\\s+", " ").trim();
+        if (cleaned.isEmpty()) {
+            cleaned = "Bank Transaction";
+        }
+        parsed.add(new FinancialTransaction(document, date, cleaned, amount, inferCategory(cleaned)));
+    }
+
+    private String inferCategory(String merchant) {
+        String upper = merchant.toUpperCase(Locale.ROOT);
+        if (upper.contains("ATM") || upper.contains("CASH")) return "Cash/ATM";
+        if (upper.contains("UPI") || upper.contains("NEFT") || upper.contains("IMPS") || upper.contains("RTGS")) {
+            return "Transfer";
+        }
+        if (upper.contains("INTEREST")) return "Interest";
+        if (upper.contains("RENT")) return "Rent";
+        if (upper.contains("GROCER") || upper.contains("BASKET") || upper.contains("MART")) return "Groceries";
+        if (upper.contains("CAFE") || upper.contains("SWIGGY") || upper.contains("ZOMATO") || upper.contains("DINING")) {
+            return "Dining";
+        }
+        if (upper.contains("ELECTRIC") || upper.contains("UTILITY") || upper.contains("WATER") || upper.contains("GAS")) {
+            return "Utilities";
+        }
+        return "Bank Statement";
+    }
+
     private Map<String, Integer> normalizeHeaders(Map<String, Integer> original) {
         var normalized = new java.util.HashMap<String, Integer>();
         original.forEach((header, index) ->
@@ -121,35 +310,52 @@ public class BankStatementIngestionService {
                 .orElse("");
     }
 
-    private LocalDate parseDate(String value) {
-        for (DateTimeFormatter formatter : List.of(
-                DateTimeFormatter.ISO_LOCAL_DATE,
-                DateTimeFormatter.ofPattern("d/M/uuuu"),
-                DateTimeFormatter.ofPattern("M/d/uuuu"))) {
+    private LocalDate tryParseDate(String value) {
+        String trimmed = value == null ? "" : value.trim();
+        for (DateTimeFormatter formatter : DATE_FORMATTERS) {
             try {
-                return LocalDate.parse(value.trim(), formatter);
+                return LocalDate.parse(trimmed, formatter);
             } catch (DateTimeParseException ignored) {
                 // Try the next supported input format.
             }
         }
+        return null;
+    }
+
+    private LocalDate parseDate(String value) {
+        LocalDate parsed = tryParseDate(value);
+        if (parsed != null) {
+            return parsed;
+        }
         throw new IllegalArgumentException("Invalid transaction date: " + value);
     }
 
-    private BigDecimal parseAmount(String value) {
+    private BigDecimal tryParseAmount(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
         String normalized = value.trim()
                 .replaceAll("(?i)^(?:INR|Rs\\.?)\\s*", "")
                 .replaceAll("[₹$€£,\\s]", "");
         boolean negative = normalized.startsWith("(") && normalized.endsWith(")");
         normalized = normalized.replace("(", "").replace(")", "");
         if (!normalized.matches("-?\\d+(?:\\.\\d+)?")) {
-            throw new IllegalArgumentException("Invalid transaction amount: " + value);
+            return null;
         }
         try {
             BigDecimal amount = new BigDecimal(normalized);
             return negative ? amount.negate() : amount;
         } catch (NumberFormatException exception) {
-            throw new IllegalArgumentException("Invalid transaction amount: " + value, exception);
+            return null;
         }
+    }
+
+    private BigDecimal parseAmount(String value) {
+        BigDecimal amount = tryParseAmount(value);
+        if (amount != null) {
+            return amount;
+        }
+        throw new IllegalArgumentException("Invalid transaction amount: " + value);
     }
 
     private String requiredValue(String value, String field) {
