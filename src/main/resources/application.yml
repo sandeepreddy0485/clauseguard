@@ -1,0 +1,35 @@
+spring:
+  application:
+    name: clauseguard
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:55432/clauseguard}
+    username: ${DB_USERNAME:clauseguard}
+    password: ${DB_PASSWORD:clauseguard}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    placeholders:
+      queryRolePassword: ${QUERY_DB_PASSWORD:clauseguard-query-local}
+  servlet:
+    multipart:
+      max-file-size: 15MB
+      max-request-size: 15MB
+server:
+  port: 8080
+clauseguard:
+  query-datasource:
+    url: ${QUERY_DB_URL:${DB_URL:jdbc:postgresql://localhost:55432/clauseguard}}
+    username: ${QUERY_DB_USERNAME:clauseguard_query}
+    password: ${QUERY_DB_PASSWORD:clauseguard-query-local}
+  llm:
+    provider: ${LLM_PROVIDER:gemini}
+    gemini:
+      api-key: ${GEMINI_API_KEY:}
+      model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY:}
+      model: ${ANTHROPIC_MODEL:claude-sonnet-4-5-20250929}

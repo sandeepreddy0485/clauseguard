@@ -1,0 +1,318 @@
+﻿[
+    {
+        "id":  "E1",
+        "documentType":  "bank_statement",
+        "category":  "Straightforward numeric (total)",
+        "question":  "What is the total amount of all transactions?",
+        "expectedRoute":  "NUMERIC",
+        "expectedAnswer":  "39450.00",
+        "httpStatus":  200,
+        "elapsedMs":  2797,
+        "actualRoute":  "NUMERIC",
+        "actualAnswer":  "39450.00",
+        "sql":  "SELECT COALESCE(SUM(amount), 0) AS total_amount FROM transactions WHERE document_id = :documentId",
+        "result":  {
+                       "total_amount":  39450.00
+                   },
+        "sources":  {
+
+                    }
+    },
+    {
+        "id":  "E2",
+        "documentType":  "bank_statement",
+        "category":  "Straightforward numeric (count)",
+        "question":  "How many transactions are in this statement?",
+        "expectedRoute":  "NUMERIC",
+        "expectedAnswer":  "8",
+        "httpStatus":  200,
+        "elapsedMs":  1262,
+        "actualRoute":  "NUMERIC",
+        "actualAnswer":  "8",
+        "sql":  "SELECT COUNT(*) AS transaction_count FROM transactions WHERE document_id = :documentId",
+        "result":  {
+                       "transaction_count":  8
+                   },
+        "sources":  {
+
+                    }
+    },
+    {
+        "id":  "E3",
+        "documentType":  "bank_statement",
+        "category":  "Tricky numeric (date range)",
+        "question":  "What was the total amount spent between January 1, 2025 and January 31, 2025?",
+        "expectedRoute":  "NUMERIC",
+        "expectedAnswer":  "28400.00",
+        "httpStatus":  200,
+        "elapsedMs":  1264,
+        "actualRoute":  "NUMERIC",
+        "actualAnswer":  "28400.00",
+        "sql":  "SELECT COALESCE(SUM(amount), 0) AS total_amount FROM transactions WHERE document_id = :documentId AND date \u003e= \u00272025-01-01\u0027 AND date \u003c= \u00272025-01-31\u0027",
+        "result":  {
+                       "total_amount":  28400.00
+                   },
+        "sources":  {
+
+                    }
+    },
+    {
+        "id":  "E4",
+        "documentType":  "bank_statement",
+        "category":  "Tricky numeric (grouping)",
+        "question":  "Show the total amount spent grouped by category.",
+        "expectedRoute":  "NUMERIC",
+        "expectedAnswer":  "Dining=2000.00, Groceries=5550.00, Rent=25000.00, Travel=5100.00, Utilities=1800.00",
+        "httpStatus":  200,
+        "elapsedMs":  985,
+        "actualRoute":  "NUMERIC",
+        "actualAnswer":  "Numeric results are available in the result rows.",
+        "sql":  "SELECT category, SUM(amount) AS total_amount FROM transactions WHERE document_id = :documentId GROUP BY category",
+        "result":  [
+                       {
+                           "category":  "Groceries",
+                           "total_amount":  5550.00
+                       },
+                       {
+                           "category":  "Dining",
+                           "total_amount":  2000.00
+                       },
+                       {
+                           "category":  "Utilities",
+                           "total_amount":  1800.00
+                       },
+                       {
+                           "category":  "Rent",
+                           "total_amount":  25000.00
+                       },
+                       {
+                           "category":  "Travel",
+                           "total_amount":  5100.00
+                       }
+                   ],
+        "sources":  {
+
+                    }
+    },
+    {
+        "id":  "E5",
+        "documentType":  "bank_statement",
+        "category":  "Tricky numeric (merchant filter)",
+        "question":  "How much did I spend at BigBasket across all months?",
+        "expectedRoute":  "NUMERIC",
+        "expectedAnswer":  "5550.00",
+        "httpStatus":  200,
+        "elapsedMs":  3136,
+        "actualRoute":  "NUMERIC",
+        "actualAnswer":  "5550.00",
+        "sql":  "SELECT COALESCE(SUM(amount), 0) AS total_amount FROM transactions WHERE document_id = :documentId AND merchant ILIKE \u0027%BigBasket%\u0027",
+        "result":  {
+                       "total_amount":  5550.00
+                   },
+        "sources":  {
+
+                    }
+    },
+    {
+        "id":  "E6",
+        "documentType":  "bank_statement",
+        "category":  "Tricky numeric (exclusion + average)",
+        "question":  "What was the average transaction amount excluding Rent?",
+        "expectedRoute":  "NUMERIC",
+        "expectedAnswer":  "2064.2857142857142857",
+        "httpStatus":  200,
+        "elapsedMs":  1821,
+        "actualRoute":  "NUMERIC",
+        "actualAnswer":  "2064.2857142857142857",
+        "sql":  "SELECT AVG(amount) AS average_amount FROM transactions WHERE document_id = :documentId AND category != \u0027Rent\u0027",
+        "result":  {
+                       "average_amount":  2064.2857142857142857
+                   },
+        "sources":  {
+
+                    }
+    },
+    {
+        "id":  "E7",
+        "documentType":  "bank_statement",
+        "category":  "Numeric (maximum transaction)",
+        "question":  "What is the largest single transaction amount?",
+        "expectedRoute":  "NUMERIC",
+        "expectedAnswer":  "25000.00",
+        "httpStatus":  200,
+        "elapsedMs":  1070,
+        "actualRoute":  "NUMERIC",
+        "actualAnswer":  "25000.00",
+        "sql":  "SELECT MAX(amount) AS largest_transaction_amount FROM transactions WHERE document_id = :documentId",
+        "result":  {
+                       "largest_transaction_amount":  25000.00
+                   },
+        "sources":  {
+
+                    }
+    },
+    {
+        "id":  "E8",
+        "documentType":  "bank_statement",
+        "category":  "Tricky numeric (month + category filter)",
+        "question":  "How much was spent on Dining in February 2025?",
+        "expectedRoute":  "NUMERIC",
+        "expectedAnswer":  "1550.00",
+        "httpStatus":  200,
+        "elapsedMs":  2145,
+        "actualRoute":  "NUMERIC",
+        "actualAnswer":  "1550.00",
+        "sql":  "SELECT COALESCE(SUM(amount), 0) AS total_amount FROM transactions WHERE document_id = :documentId AND category = \u0027Dining\u0027 AND date \u003e= \u00272025-02-01\u0027 AND date \u003c= \u00272025-02-28\u0027",
+        "result":  {
+                       "total_amount":  1550.00
+                   },
+        "sources":  {
+
+                    }
+    },
+    {
+        "id":  "E9",
+        "documentType":  "rental_agreement",
+        "category":  "Mixed quantifier + clause noun (regression test)",
+        "question":  "How much is the security deposit and when is it returned?",
+        "expectedRoute":  "CLAUSE",
+        "expectedAnswer":  "INR 75,000.00; returned within 30 days after lease expiry",
+        "httpStatus":  200,
+        "elapsedMs":  957,
+        "actualRoute":  "CLAUSE",
+        "actualAnswer":  "The security deposit is INR 75,000.00, and it will be returned within 30 days after lease expiry, subject to inspection deductions for damage beyond normal wear and tear [Page 1].",
+        "sql":  null,
+        "result":  {
+
+                   },
+        "sources":  {
+                        "clauseId":  "ca91e3f2-4966-4569-9938-f78548c60d65",
+                        "pageNumber":  1,
+                        "text":  "Section 2. Security Deposit.\nThe tenant shall pay a refundable security deposit of INR 75,000.00 prior to move-in. The deposit will be returned within 30 days after lease expiry, subject to inspection deductions for damage beyond normal wear and tear."
+                    }
+    },
+    {
+        "id":  "E10",
+        "documentType":  "rental_agreement",
+        "category":  "Straightforward clause (notice + lock-in penalty)",
+        "question":  "How much notice must the tenant give to terminate the lease, and is there a lock-in penalty?",
+        "expectedRoute":  "CLAUSE",
+        "expectedAnswer":  "60 days written notice; lock-in penalty equal to one month\u0027s rent in first 6 months",
+        "httpStatus":  200,
+        "elapsedMs":  1132,
+        "actualRoute":  "CLAUSE",
+        "actualAnswer":  "The tenant must provide 60 days written notice to terminate the lease [Page 3]. There is a lock-in penalty for early termination by the tenant during the first 6 months, which is equal to one month\u0027s rent [Page 3].",
+        "sql":  null,
+        "result":  {
+
+                   },
+        "sources":  [
+                        {
+                            "clauseId":  "befb9e40-ab0a-44d9-aa3f-8e23a0030ca1",
+                            "pageNumber":  3,
+                            "text":  "Section 4. Termination and Notice.\nEither party may terminate this lease agreement by providing 60 days written notice. Early termination by the tenant during the first 6 months lock-in period incurs a penalty equal to one month\u0027s rent."
+                        },
+                        {
+                            "clauseId":  "fa799b6f-5872-49db-ab03-02635d530133",
+                            "pageNumber":  3,
+                            "text":  "Section 6. Use of Premises.\nThe premises shall be used strictly for residential purposes by the tenant and immediate family members."
+                        }
+                    ]
+    },
+    {
+        "id":  "E11",
+        "documentType":  "rental_agreement",
+        "category":  "Clause (maintenance split)",
+        "question":  "Who is responsible for structural repairs and what is the tenant\u0027s maintenance limit?",
+        "expectedRoute":  "CLAUSE",
+        "expectedAnswer":  "Landlord handles structural repairs; tenant handles minor maintenance up to INR 2,000 per incident",
+        "httpStatus":  200,
+        "elapsedMs":  1158,
+        "actualRoute":  "CLAUSE",
+        "actualAnswer":  "The landlord is responsible for structural repairs, and the tenant is responsible for minor day-to-day maintenance up to INR 2,000 per incident [Page 1].",
+        "sql":  null,
+        "result":  {
+
+                   },
+        "sources":  [
+                        {
+                            "clauseId":  "b4f2fb75-81a4-41d8-8f2f-6971e4185672",
+                            "pageNumber":  1,
+                            "text":  "Section 3. Maintenance.\nThe landlord is responsible for structural repairs, plumbing risers, and external waterproofing. The tenant is responsible for minor day-to-day maintenance up to INR 2,000 per incident."
+                        },
+                        {
+                            "clauseId":  "ca91e3f2-4966-4569-9938-f78548c60d65",
+                            "pageNumber":  1,
+                            "text":  "Section 2. Security Deposit.\nThe tenant shall pay a refundable security deposit of INR 75,000.00 prior to move-in. The deposit will be returned within 30 days after lease expiry, subject to inspection deductions for damage beyond normal wear and tear."
+                        }
+                    ]
+    },
+    {
+        "id":  "E12",
+        "documentType":  "rental_agreement",
+        "category":  "Clause (permission / pets)",
+        "question":  "Can I keep a pet in the apartment?",
+        "expectedRoute":  "CLAUSE",
+        "expectedAnswer":  "No pets without the landlord\u0027s prior written consent",
+        "httpStatus":  200,
+        "elapsedMs":  1190,
+        "actualRoute":  "CLAUSE",
+        "actualAnswer":  "No pets are permitted on the premises without the landlord\u0027s prior written consent [Page 3].",
+        "sql":  null,
+        "result":  {
+
+                   },
+        "sources":  {
+                        "clauseId":  "77023ddb-c29a-4a59-841e-d8d900e79bba",
+                        "pageNumber":  3,
+                        "text":  "Section 5. Pets.\nNo pets are permitted on the premises without the landlord\u0027s prior written consent."
+                    }
+    },
+    {
+        "id":  "E13",
+        "documentType":  "rental_agreement",
+        "category":  "Unanswerable clause (live IDK test)",
+        "question":  "What is the late payment penalty fee if rent is paid after the due date?",
+        "expectedRoute":  "CLAUSE",
+        "expectedAnswer":  "I don\u0027t know.",
+        "httpStatus":  200,
+        "elapsedMs":  3585,
+        "actualRoute":  "CLAUSE",
+        "actualAnswer":  "I don\u0027t know.",
+        "sql":  null,
+        "result":  {
+
+                   },
+        "sources":  {
+
+                    }
+    },
+    {
+        "id":  "E14",
+        "documentType":  "rental_agreement",
+        "category":  "Deliberately ambiguous",
+        "question":  "What about the rent?",
+        "expectedRoute":  "CLAUSE",
+        "expectedAnswer":  "INR 25,000.00 due on or before the 5th day of each calendar month (and mentions lock-in penalty of one month\u0027s rent on Page 3)",
+        "httpStatus":  200,
+        "elapsedMs":  3042,
+        "actualRoute":  "CLAUSE",
+        "actualAnswer":  "Monthly rent is INR 25,000.00 and is due on or before the 5th day of each calendar\n month [Page 1]. Early termination by the tenant during the first 6 months lock-in period incurs a penalty equal to one month\u0027s rent [Page 3].",
+        "sql":  null,
+        "result":  {
+
+                   },
+        "sources":  [
+                        {
+                            "clauseId":  "86600523-d9d5-414d-9455-7640af64556c",
+                            "pageNumber":  1,
+                            "text":  "Section 1. Monthly Rent.\nMonthly rent is INR 25,000.00 and is due on or before the 5th day of each calendar month."
+                        },
+                        {
+                            "clauseId":  "befb9e40-ab0a-44d9-aa3f-8e23a0030ca1",
+                            "pageNumber":  3,
+                            "text":  "Section 4. Termination and Notice.\nEither party may terminate this lease agreement by providing 60 days written notice. Early termination by the tenant during the first 6 months lock-in period incurs a penalty equal to one month\u0027s rent."
+                        }
+                    ]
+    }
+]

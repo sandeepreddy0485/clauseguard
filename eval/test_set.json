@@ -1,0 +1,120 @@
+[
+  {
+    "id": "E1",
+    "documentType": "bank_statement",
+    "category": "Straightforward numeric (total)",
+    "question": "What is the total amount of all transactions?",
+    "expectedRoute": "NUMERIC",
+    "expectedAnswer": "39450.00"
+  },
+  {
+    "id": "E2",
+    "documentType": "bank_statement",
+    "category": "Straightforward numeric (count)",
+    "question": "How many transactions are in this statement?",
+    "expectedRoute": "NUMERIC",
+    "expectedAnswer": "8"
+  },
+  {
+    "id": "E3",
+    "documentType": "bank_statement",
+    "category": "Tricky numeric (date range)",
+    "question": "What was the total amount spent between January 1, 2025 and January 31, 2025?",
+    "expectedRoute": "NUMERIC",
+    "expectedAnswer": "28400.00"
+  },
+  {
+    "id": "E4",
+    "documentType": "bank_statement",
+    "category": "Tricky numeric (grouping)",
+    "question": "Show the total amount spent grouped by category.",
+    "expectedRoute": "NUMERIC",
+    "expectedAnswer": "Dining=2000.00, Groceries=5550.00, Rent=25000.00, Travel=5100.00, Utilities=1800.00"
+  },
+  {
+    "id": "E5",
+    "documentType": "bank_statement",
+    "category": "Tricky numeric (merchant filter)",
+    "question": "How much did I spend at BigBasket across all months?",
+    "expectedRoute": "NUMERIC",
+    "expectedAnswer": "5550.00"
+  },
+  {
+    "id": "E6",
+    "documentType": "bank_statement",
+    "category": "Tricky numeric (exclusion + average)",
+    "question": "What was the average transaction amount excluding Rent?",
+    "expectedRoute": "NUMERIC",
+    "expectedAnswer": "2064.2857142857142857"
+  },
+  {
+    "id": "E7",
+    "documentType": "bank_statement",
+    "category": "Numeric (maximum transaction)",
+    "question": "What is the largest single transaction amount?",
+    "expectedRoute": "NUMERIC",
+    "expectedAnswer": "25000.00"
+  },
+  {
+    "id": "E8",
+    "documentType": "bank_statement",
+    "category": "Tricky numeric (month + category filter)",
+    "question": "How much was spent on Dining in February 2025?",
+    "expectedRoute": "NUMERIC",
+    "expectedAnswer": "1550.00"
+  },
+  {
+    "id": "E9",
+    "documentType": "rental_agreement",
+    "category": "Mixed quantifier + clause noun (regression test)",
+    "question": "How much is the security deposit and when is it returned?",
+    "expectedRoute": "CLAUSE",
+    "expectedPages": [1],
+    "expectedAnswer": "INR 75,000.00; returned within 30 days after lease expiry"
+  },
+  {
+    "id": "E10",
+    "documentType": "rental_agreement",
+    "category": "Straightforward clause (notice + lock-in penalty)",
+    "question": "How much notice must the tenant give to terminate the lease, and is there a lock-in penalty?",
+    "expectedRoute": "CLAUSE",
+    "expectedPages": [3],
+    "expectedAnswer": "60 days written notice; lock-in penalty equal to one month's rent in first 6 months"
+  },
+  {
+    "id": "E11",
+    "documentType": "rental_agreement",
+    "category": "Clause (maintenance split)",
+    "question": "Who is responsible for structural repairs and what is the tenant's maintenance limit?",
+    "expectedRoute": "CLAUSE",
+    "expectedPages": [1],
+    "expectedAnswer": "Landlord handles structural repairs; tenant handles minor maintenance up to INR 2,000 per incident"
+  },
+  {
+    "id": "E12",
+    "documentType": "rental_agreement",
+    "category": "Clause (permission / pets)",
+    "question": "Can I keep a pet in the apartment?",
+    "expectedRoute": "CLAUSE",
+    "expectedPages": [3],
+    "expectedAnswer": "No pets without the landlord's prior written consent"
+  },
+  {
+    "id": "E13",
+    "documentType": "rental_agreement",
+    "category": "Unanswerable clause (live IDK test)",
+    "question": "What is the late payment penalty fee if rent is paid after the due date?",
+    "expectedRoute": "CLAUSE",
+    "expectedPages": [],
+    "expectedAnswer": "I don't know."
+  },
+  {
+    "id": "E14",
+    "documentType": "rental_agreement",
+    "category": "Deliberately ambiguous",
+    "question": "What about the rent?",
+    "expectedRoute": "CLAUSE",
+    "expectedPages": [1],
+    "expectedAnswer": "INR 25,000.00 due on or before the 5th day of each calendar month (and mentions lock-in penalty of one month's rent on Page 3)"
+  }
+]
