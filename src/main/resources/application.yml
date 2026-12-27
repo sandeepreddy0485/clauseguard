@@ -19,6 +19,7 @@ spring:
       max-file-size: 15MB
       max-request-size: 15MB
 server:
+  address: 0.0.0.0
   port: ${PORT:8080}
 clauseguard:
   access-key: ${CLAUSEGUARD_ACCESS_KEY:}
@@ -51,7 +52,7 @@ spring:
 clauseguard:
   access-key: ${CLAUSEGUARD_ACCESS_KEY}
   cors:
-    allowed-origins: ${CLAUSEGUARD_CORS_ORIGINS}
+    allowed-origins: ${CLAUSEGUARD_CORS_ORIGINS:}
   query-datasource:
     url: ${QUERY_DB_URL:${DB_URL}}
     username: ${QUERY_DB_USERNAME:clauseguard_query}
