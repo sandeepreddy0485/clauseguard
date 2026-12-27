@@ -44,5 +44,10 @@ class AccessKeyFilterTest {
         MockHttpServletResponse res2 = new MockHttpServletResponse();
         filter.doFilter(options, res2, chain);
         verify(chain).doFilter(options, res2);
+
+        MockHttpServletRequest healthz = new MockHttpServletRequest("GET", "/healthz");
+        MockHttpServletResponse res3 = new MockHttpServletResponse();
+        filter.doFilter(healthz, res3, chain);
+        verify(chain).doFilter(healthz, res3);
     }
 }
