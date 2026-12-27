@@ -34,17 +34,30 @@ public class FinancialTransaction {
     @Column(columnDefinition = "text")
     private String category;
 
+    @Column(precision = 14, scale = 2)
+    private BigDecimal balance;
+
+    @Column(name = "row_order")
+    private Integer rowOrder;
+
     protected FinancialTransaction() {
     }
 
     public FinancialTransaction(Document document, LocalDate date, String merchant,
                                 BigDecimal amount, String category) {
+        this(document, date, merchant, amount, category, null, null);
+    }
+
+    public FinancialTransaction(Document document, LocalDate date, String merchant,
+                                BigDecimal amount, String category, BigDecimal balance, Integer rowOrder) {
         this.id = UUID.randomUUID();
         this.document = document;
         this.date = date;
         this.merchant = merchant;
         this.amount = amount;
         this.category = category;
+        this.balance = balance;
+        this.rowOrder = rowOrder;
     }
 
     public UUID getId() {
@@ -69,5 +82,13 @@ public class FinancialTransaction {
 
     public String getCategory() {
         return category;
+    }
+
+    public BigDecimal getBalance() {
+        return balance;
+    }
+
+    public Integer getRowOrder() {
+        return rowOrder;
     }
 }

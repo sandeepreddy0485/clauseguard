@@ -136,8 +136,13 @@ class DocumentUploadIntegrationTest {
         byte[] pdfBytes;
         try (PDDocument pdf = new PDDocument(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             writePdfLines(pdf, List.of(
-                    "17 Jun 19 16 Jun 19 ATM WITHDRAWAL SELF-SWITCH 1,500.00 112,953.65",
-                    "18 Jun 19 18 Jun 19 UPI/BLUE TOKAI CAFE 450.00 112,503.65"));
+                    "16 Jun 19 16 Jun 19 BALANCE FORWARD 114,453.65",
+                    "17 Jun 19 16 Jun 19 ATM WITHDRAWAL SELF-SWITCH",
+                    "1,500.00 112,953.65",
+                    "18 Jun 19 18 Jun 19 ATM WITHDRAWAL SELF-SWITCH 1,500.00 111,453.65",
+                    "PURCHASE ANANDA VILAS HOTEL 966.00 110,487.65",
+                    "CRADJ/UPI/AXB/REFUND 1,035.49 111,523.14",
+                    "TOTAL 1,035.49 3,966.00 111,523.14"));
             pdf.save(output);
             pdfBytes = output.toByteArray();
         }
@@ -146,12 +151,20 @@ class DocumentUploadIntegrationTest {
 
         var pdfResult = mockMvc.perform(multipart("/documents/bank-statement").file(pdfFile))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.rowsStored").value(2))
+                .andExpect(jsonPath("$.rowsStored").value(4))
                 .andReturn();
         UploadResult pdfUpload = objectMapper.readValue(
                 pdfResult.getResponse().getContentAsString(), UploadResult.class);
         List<FinancialTransaction> pdfRows = transactionRepository.findByDocumentId(pdfUpload.documentId());
-        assertThat(pdfRows).hasSize(2);
+        assertThat(pdfRows).hasSize(4);
+        assertThat(pdfRows).extracting(FinancialTransaction::getAmount)
+                .containsExactlyInAnyOrder(
+                        new BigDecimal("-1500.00"),
+                        new BigDecimal("-1500.00"),
+                        new BigDecimal("-966.00"),
+                        new BigDecimal("1035.49"));
+        assertThat(pdfRows).extracting(FinancialTransaction::getBalance)
+                .contains(new BigDecimal("111523.14"));
 
         byte[] docxBytes;
         try (XWPFDocument doc = new XWPFDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {

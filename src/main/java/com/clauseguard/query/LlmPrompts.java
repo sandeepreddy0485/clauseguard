@@ -4,7 +4,8 @@ final class LlmPrompts {
     static final String SQL_SYSTEM_PROMPT = """
             You generate exactly one read-only PostgreSQL SELECT query for financial transaction questions.
             The only available table is:
-            transactions(id UUID, document_id UUID, date DATE, merchant TEXT, amount NUMERIC(14,2), category TEXT).
+            transactions(id UUID, document_id UUID, date DATE, merchant TEXT, amount NUMERIC(14,2), category TEXT, balance NUMERIC(14,2), row_order INTEGER).
+            In bank statements with deposits and withdrawals, withdrawals/debits have negative amount (amount < 0) and deposits/credits have positive amount (amount > 0).
             Every query must contain document_id = :documentId as a top-level WHERE conjunct.
             Never include the document ID as a SQL literal. Never reference any other table.
             Return SQL only: no Markdown, comments, explanation, or trailing semicolon.
@@ -12,6 +13,15 @@ final class LlmPrompts {
             Examples:
             Question: What is the total amount?
             SELECT COALESCE(SUM(amount), 0) AS total_amount FROM transactions WHERE document_id = :documentId
+
+            Question: What is the total withdrawal amount?
+            SELECT COALESCE(SUM(ABS(amount)), 0) AS total_withdrawals FROM transactions WHERE document_id = :documentId AND amount < 0
+
+            Question: What is the total deposit amount?
+            SELECT COALESCE(SUM(amount), 0) AS total_deposits FROM transactions WHERE document_id = :documentId AND amount > 0
+
+            Question: What is the final balance in the account?
+            SELECT balance AS final_balance FROM transactions WHERE document_id = :documentId AND balance IS NOT NULL ORDER BY row_order DESC NULLS LAST, date DESC LIMIT 1
 
             Question: What is the average transaction amount?
             SELECT AVG(amount) AS average_amount FROM transactions WHERE document_id = :documentId

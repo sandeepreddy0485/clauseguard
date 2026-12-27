@@ -17,7 +17,7 @@ public class KeywordQueryClassifier implements QueryClassifier {
     private static final List<Pattern> NUMERIC_QUANTIFIER_PATTERNS = List.of(
             Pattern.compile("\\b(total|sum|average|avg|count|how much|how many)\\b"));
     private static final List<Pattern> NUMERIC_TRANSACTION_PATTERNS = List.of(
-            Pattern.compile("\\b(spent|paid|transaction|transactions|amount|balance)\\b"));
+            Pattern.compile("\\b(spent|paid|transaction|transactions|amount|balance|withdraw(?:al|als|n)?|deposit(?:ed|s)?)\\b"));
 
     @Override
     public QueryType classify(String question, UUID documentId) {

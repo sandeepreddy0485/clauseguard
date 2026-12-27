@@ -42,8 +42,18 @@ public class BankStatementIngestionService {
     private static final Pattern MONEY_TOKEN = Pattern.compile(
             "(?<![\\d.])(-?(?:₹|INR|Rs\\.?|\\$|€|£)?\\s*\\d{1,3}(?:,\\d{2,3})*\\.\\d{2})(?![\\d.])",
             Pattern.CASE_INSENSITIVE);
-    private static final Pattern NOISE_LINE = Pattern.compile(
-            "(?i)\\b(balance forward|opening balance|closing balance|total|statement date|account no|micr|ifsc|branch address|page \\d+)\\b");
+    private static final Pattern TRAILING_AMOUNTS_ONLY = Pattern.compile(
+            "^.*?(-?(?:₹|INR|Rs\\.?|\\$|€|£)?\\s*\\d{1,3}(?:,\\d{2,3})*\\.\\d{2})\\s*$");
+    private static final Pattern BALANCE_FORWARD_LINE = Pattern.compile(
+            "(?i)\\b(balance forward|opening balance|brought forward|b/f)\\b");
+    private static final Pattern SKIP_LINE = Pattern.compile(
+            "(?i)(^total\\b|\\bclosing balance\\b|\\bstatement date\\b|\\baccount no\\b|\\bmicr\\b|\\bifsc\\b|\\bbranch address\\b|\\bpage \\d+ of \\d+\\b|\\bdate\\s+value\\b|\\bdescription\\s+cheque\\b)");
+    private static final Pattern STOP_SECTION = Pattern.compile(
+            "(?i)\\breward points statement\\b");
+    private static final Pattern DEBIT_KEYWORD = Pattern.compile(
+            "(?i)\\b(withdrawal|purchase|debit|dr|charges?|fee|cgst|sgst|igst|imps|atm|pos)\\b");
+    private static final Pattern CREDIT_KEYWORD = Pattern.compile(
+            "(?i)\\b(cradj|credit|deposit|refund|interest|discount|neft|salary|cr)\\b");
 
     private static final List<DateTimeFormatter> DATE_FORMATTERS = List.of(
             DateTimeFormatter.ISO_LOCAL_DATE,
@@ -114,6 +124,7 @@ public class BankStatementIngestionService {
             int amountIndex = findHeader(headers, "amount");
             int categoryIndex = findHeader(headers, "category");
             List<FinancialTransaction> parsed = new ArrayList<>();
+            int rowOrder = 1;
 
             for (CSVRecord record : parser) {
                 String amountHeader = headerAt(headers, amountIndex);
@@ -129,7 +140,9 @@ public class BankStatementIngestionService {
                         requiredValue(PiiRedactor.redact(record.get(merchantIndex)), "merchant"),
                         amount,
                         categoryIndex < 0 ? null
-                                : blankToNull(PiiRedactor.redact(record.get(categoryIndex)))));
+                                : blankToNull(PiiRedactor.redact(record.get(categoryIndex))),
+                        null,
+                        rowOrder++));
             }
             if (parsed.isEmpty()) {
                 throw new IllegalArgumentException("CSV must contain at least one transaction row");
@@ -145,52 +158,97 @@ public class BankStatementIngestionService {
         String[] lines = redactedText.split("\\R+");
 
         LocalDate currentDate = null;
+        BigDecimal previousBalance = null;
         StringBuilder currentBlock = new StringBuilder();
+        int rowOrder = 1;
 
         for (String rawLine : lines) {
             String line = rawLine.trim();
             if (line.isEmpty()) {
                 continue;
             }
+            if (STOP_SECTION.matcher(line).find()) {
+                break;
+            }
+
             // Handle pipe-delimited DOCX table rows directly if they match date | merchant | amount [| category]
             if (line.contains("|")) {
-                FinancialTransaction tableTx = tryParsePipeRow(line, document);
+                FinancialTransaction tableTx = tryParsePipeRow(line, document, rowOrder);
                 if (tableTx != null) {
-                    if (currentDate != null) {
-                        addBlockTransaction(parsed, document, currentDate, currentBlock.toString());
-                        currentDate = null;
-                        currentBlock.setLength(0);
-                    }
                     parsed.add(tableTx);
+                    rowOrder++;
+                    currentBlock.setLength(0);
                     continue;
                 }
             }
 
-            Matcher dateMatcher = LEADING_DATE.matcher(line);
-            if (dateMatcher.matches()) {
-                if (currentDate != null) {
-                    addBlockTransaction(parsed, document, currentDate, currentBlock.toString());
+            if (BALANCE_FORWARD_LINE.matcher(line).find()) {
+                List<BigDecimal> balAmounts = extractMoneyTokens(line);
+                if (!balAmounts.isEmpty()) {
+                    previousBalance = balAmounts.get(balAmounts.size() - 1);
                 }
-                currentDate = tryParseDate(dateMatcher.group(1));
                 currentBlock.setLength(0);
-                if (currentDate != null) {
-                    currentBlock.append(dateMatcher.group(2).trim());
-                }
-            } else if (currentDate != null) {
-                if (NOISE_LINE.matcher(line).find()) {
-                    addBlockTransaction(parsed, document, currentDate, currentBlock.toString());
-                    currentDate = null;
-                    currentBlock.setLength(0);
-                } else {
-                    if (currentBlock.length() > 0) {
-                        currentBlock.append(' ');
+                continue;
+            }
+
+            if (SKIP_LINE.matcher(line).find()) {
+                currentBlock.setLength(0);
+                continue;
+            }
+
+            Matcher dateMatcher = LEADING_DATE.matcher(line);
+            String content = line;
+            if (dateMatcher.matches()) {
+                LocalDate parsedDate = tryParseDate(dateMatcher.group(1));
+                if (parsedDate != null) {
+                    currentDate = parsedDate;
+                    content = dateMatcher.group(2).trim();
+                    // Strip optional secondary Value Date at the start of the remainder
+                    Matcher valueDateMatcher = LEADING_DATE.matcher(content);
+                    if (valueDateMatcher.matches() && tryParseDate(valueDateMatcher.group(1)) != null) {
+                        content = valueDateMatcher.group(2).trim();
                     }
-                    currentBlock.append(line);
+                    // Re-check balance forward / skip after stripping date(s)
+                    if (BALANCE_FORWARD_LINE.matcher(content).find()) {
+                        List<BigDecimal> balAmounts = extractMoneyTokens(content);
+                        if (!balAmounts.isEmpty()) {
+                            previousBalance = balAmounts.get(balAmounts.size() - 1);
+                        }
+                        currentBlock.setLength(0);
+                        continue;
+                    }
+                    if (SKIP_LINE.matcher(content).find()) {
+                        currentBlock.setLength(0);
+                        continue;
+                    }
                 }
             }
-        }
-        if (currentDate != null) {
-            addBlockTransaction(parsed, document, currentDate, currentBlock.toString());
+
+            if (currentDate == null) {
+                continue;
+            }
+
+            if (!content.isEmpty()) {
+                if (currentBlock.length() > 0) {
+                    currentBlock.append(' ');
+                }
+                currentBlock.append(content);
+            }
+
+            // A line ending with monetary amount(s) completes the current transaction (even when multiple
+            // transactions share the same date without repeating it).
+            if (TRAILING_AMOUNTS_ONLY.matcher(content).matches()) {
+                TransactionParseResult txResult = buildBlockTransaction(
+                        document, currentDate, currentBlock.toString(), previousBalance, rowOrder);
+                if (txResult != null) {
+                    parsed.add(txResult.transaction());
+                    if (txResult.newBalance() != null) {
+                        previousBalance = txResult.newBalance();
+                    }
+                    rowOrder++;
+                }
+                currentBlock.setLength(0);
+            }
         }
 
         if (parsed.isEmpty()) {
@@ -200,7 +258,7 @@ public class BankStatementIngestionService {
         return parsed;
     }
 
-    private FinancialTransaction tryParsePipeRow(String line, Document document) {
+    private FinancialTransaction tryParsePipeRow(String line, Document document, int rowOrder) {
         String[] cells = line.split("\\s*\\|\\s*");
         if (cells.length < 3) {
             return null;
@@ -223,13 +281,13 @@ public class BankStatementIngestionService {
         String category = cells.length >= 4 && tryParseAmount(cells[3]) == null
                 ? blankToNull(cells[3])
                 : inferCategory(merchant);
-        return new FinancialTransaction(document, date, merchant, amount, category);
+        return new FinancialTransaction(document, date, merchant, amount, category, null, rowOrder);
     }
 
-    private void addBlockTransaction(List<FinancialTransaction> parsed, Document document,
-                                     LocalDate date, String block) {
-        if (block == null || block.isBlank() || NOISE_LINE.matcher(block).find()) {
-            return;
+    private TransactionParseResult buildBlockTransaction(Document document, LocalDate date, String block,
+                                                         BigDecimal previousBalance, int rowOrder) {
+        if (block == null || block.isBlank() || SKIP_LINE.matcher(block).find()) {
+            return null;
         }
         List<BigDecimal> amounts = new ArrayList<>();
         List<int[]> spans = new ArrayList<>();
@@ -242,25 +300,64 @@ public class BankStatementIngestionService {
             }
         }
         if (amounts.isEmpty()) {
-            return;
+            return null;
         }
-        // In statements with a trailing running balance column, the transaction amount precedes the balance.
-        BigDecimal amount = amounts.size() >= 2 ? amounts.get(amounts.size() - 2) : amounts.get(0);
-        String cleaned = block;
-        // Strip trailing amounts and any secondary value date at the start
-        if (!spans.isEmpty()) {
-            int firstAmountStart = spans.get(0)[0];
-            cleaned = block.substring(0, firstAmountStart).trim();
+
+        BigDecimal rawAmount;
+        BigDecimal txBalance = null;
+        if (amounts.size() >= 2) {
+            rawAmount = amounts.get(amounts.size() - 2);
+            txBalance = amounts.get(amounts.size() - 1);
+        } else {
+            rawAmount = amounts.get(0);
         }
-        Matcher secondDate = LEADING_DATE.matcher(cleaned);
-        if (secondDate.matches() && tryParseDate(secondDate.group(1)) != null) {
-            cleaned = secondDate.group(2).trim();
-        }
-        cleaned = cleaned.replaceAll("\\s+", " ").trim();
+
+        String cleaned = block.substring(0, spans.get(Math.max(0, spans.size() - (txBalance != null ? 2 : 1)))[0])
+                .replaceAll("\\s+", " ")
+                .trim();
         if (cleaned.isEmpty()) {
             cleaned = "Bank Transaction";
         }
-        parsed.add(new FinancialTransaction(document, date, cleaned, amount, inferCategory(cleaned)));
+
+        BigDecimal signedAmount = determineSignedAmount(rawAmount, txBalance, previousBalance, cleaned);
+        return new TransactionParseResult(
+                new FinancialTransaction(document, date, cleaned, signedAmount, inferCategory(cleaned), txBalance, rowOrder),
+                txBalance);
+    }
+
+    private BigDecimal determineSignedAmount(BigDecimal rawAmount, BigDecimal txBalance,
+                                             BigDecimal previousBalance, String description) {
+        if (rawAmount.signum() < 0) {
+            return rawAmount;
+        }
+        if (txBalance != null && previousBalance != null) {
+            BigDecimal delta = txBalance.subtract(previousBalance);
+            if (delta.signum() < 0) {
+                return rawAmount.negate();
+            }
+            if (delta.signum() > 0) {
+                return rawAmount;
+            }
+        }
+        if (CREDIT_KEYWORD.matcher(description).find() && !DEBIT_KEYWORD.matcher(description).find()) {
+            return rawAmount;
+        }
+        if (DEBIT_KEYWORD.matcher(description).find()) {
+            return rawAmount.negate();
+        }
+        return rawAmount;
+    }
+
+    private List<BigDecimal> extractMoneyTokens(String text) {
+        List<BigDecimal> amounts = new ArrayList<>();
+        Matcher matcher = MONEY_TOKEN.matcher(text);
+        while (matcher.find()) {
+            BigDecimal value = tryParseAmount(matcher.group(1));
+            if (value != null) {
+                amounts.add(value);
+            }
+        }
+        return amounts;
     }
 
     private String inferCategory(String merchant) {
@@ -270,9 +367,11 @@ public class BankStatementIngestionService {
             return "Transfer";
         }
         if (upper.contains("INTEREST")) return "Interest";
+        if (upper.contains("CGST") || upper.contains("SGST") || upper.contains("CHARGES")) return "Bank Charges";
         if (upper.contains("RENT")) return "Rent";
         if (upper.contains("GROCER") || upper.contains("BASKET") || upper.contains("MART")) return "Groceries";
-        if (upper.contains("CAFE") || upper.contains("SWIGGY") || upper.contains("ZOMATO") || upper.contains("DINING")) {
+        if (upper.contains("CAFE") || upper.contains("SWIGGY") || upper.contains("ZOMATO")
+                || upper.contains("DINING") || upper.contains("HOTEL")) {
             return "Dining";
         }
         if (upper.contains("ELECTRIC") || upper.contains("UTILITY") || upper.contains("WATER") || upper.contains("GAS")) {
@@ -369,5 +468,8 @@ public class BankStatementIngestionService {
     private String blankToNull(String value) {
         String result = value.trim();
         return result.isEmpty() ? null : result;
+    }
+
+    private record TransactionParseResult(FinancialTransaction transaction, BigDecimal newBalance) {
     }
 }
